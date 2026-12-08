@@ -1,0 +1,464 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import * as XLSX from "xlsx";
+import { send } from "@/lib/sync";
+import {
+  CurrentPlayerCard,
+  SearchPlayer,
+  BidControls,
+  TeamSelection,
+  AuctionManagement,
+} from "@/components/controller";
+import { AuctionPlayer, AuctionTeam, AuctionState } from "@/lib/types";
+
+const RESET_SECRET = "RESET2026";
+
+export default function Controller() {
+  /* -------------------- STATE -------------------- */
+  const [players, setPlayers] = useState<AuctionPlayer[]>([]);
+  const [teams, setTeams] = useState<AuctionTeam[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [currentPlayer, setCurrentPlayer] = useState<AuctionPlayer | null>(
+    null,
+  );
+  const [currentBid, setCurrentBid] = useState(0);
+  const [increment, setIncrement] = useState(1000);
+  const [bidFinalized, setBidFinalized] = useState(false);
+  const [searchNo, setSearchNo] = useState("");
+  const [baseOverride, setBaseOverride] = useState<number | "">("");
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [resetCode, setResetCode] = useState("");
+  const [showIntro, setShowIntro] = useState(false);
+
+  /* -------------------- LOAD INITIAL DATA -------------------- */
+  useEffect(() => {
+    const saved = localStorage.getItem("auction_state");
+    if (saved) {
+      const s = JSON.parse(saved);
+      setPlayers(s.players);
+      setTeams(s.teams);
+      setCurrentIndex(s.currentIndex);
+      setCurrentPlayer(s.currentPlayer);
+      setCurrentBid(s.currentBid);
+      setShowIntro(s.showIntro);
+      return;
+    }
+
+    const loadData = async () => {
+      const res = await fetch("/api/import");
+      const data = await res.json();
+
+      if (data.success) {
+        const loadedPlayers: AuctionPlayer[] = data.players.map(
+          (p: any, idx: number) => ({
+            SNo: p.SNo ?? idx + 1,
+            Name: p.Name,
+            Role: p.Role,
+            BasePrice: Number(
+              p.BasePrice ?? p.basePrice ?? p["Base Price"] ?? 2000,
+            ),
+            PhotoFile: p.PhotoFile || "default.png",
+            PhoneNumber: p.PhoneNumber,
+            soldPrice: undefined,
+            unsoldCount: 0,
+            status: "available" as const,
+          }),
+        );
+
+        setPlayers(loadedPlayers);
+        setTeams(
+          data.teams.map((t: any) => ({
+            TeamName: t.TeamName,
+            Balance: Number(t.Balance),
+            players: [] as AuctionPlayer[],
+            playersTaken: 0,
+            MaxPlayers: Number(t.MaxPlayers ?? t["Max Players"] ?? 8),
+            logo: t.logo,
+          })),
+        );
+
+        if (loadedPlayers.length > 0) {
+          setCurrentIndex(0);
+          setCurrentPlayer(loadedPlayers[0]);
+          setCurrentBid(loadedPlayers[0].BasePrice);
+        }
+      }
+    };
+
+    loadData();
+  }, []);
+
+  /* -------------------- BROADCAST (SINGLE SOURCE OF TRUTH) -------------------- */
+  const broadcastState = () => {
+    const state: AuctionState = {
+      players,
+      teams,
+      currentIndex,
+      currentPlayer,
+      currentBid,
+      showIntro,
+    };
+
+    localStorage.setItem("auction_state", JSON.stringify(state));
+    send(state);
+  };
+
+  /* -------------------- AUTO SYNC -------------------- */
+  useEffect(() => {
+    if (!currentPlayer) return;
+    broadcastState();
+  }, [players, teams, currentIndex, currentPlayer, currentBid, showIntro]);
+
+  /* -------------------- ACTIONS -------------------- */
+
+  const searchPlayer = () => {
+    const idx = players.findIndex((p) => String(p.SNo) === searchNo);
+    if (idx === -1) return;
+
+    setCurrentIndex(idx);
+    setCurrentPlayer(players[idx]);
+    setCurrentBid(players[idx].BasePrice);
+    setBidFinalized(false);
+    setShowIntro(true);
+    setBaseOverride("");
+  };
+
+  const handleBaseOverrideChange = (value: number | "") => {
+    setBaseOverride(value);
+  };
+
+  const applyBaseOverride = () => {
+    if (baseOverride === "" || !currentPlayer) return;
+    setCurrentBid(baseOverride);
+    setBidFinalized(false);
+    setShowIntro(true);
+  };
+
+  const increaseBid = () => {
+    if (bidFinalized) return;
+    setCurrentBid((b) => b + increment);
+  };
+
+  const finalizeBid = () => {
+    if (!currentPlayer) return;
+    setBidFinalized(true);
+  };
+
+  const markUnsold = () => {
+    if (!currentPlayer) return;
+
+    const updatedPlayers = [...players];
+    updatedPlayers[currentIndex] = {
+      ...updatedPlayers[currentIndex],
+      unsoldCount: (updatedPlayers[currentIndex].unsoldCount || 0) + 1,
+    };
+
+    const nextIndex = 0;
+
+    setPlayers(updatedPlayers);
+    setCurrentIndex(nextIndex);
+    setCurrentPlayer(updatedPlayers[nextIndex] || null);
+    setCurrentBid(updatedPlayers[nextIndex]?.BasePrice || 0);
+    setBidFinalized(false);
+    setBaseOverride("");
+    setShowIntro(true);
+  };
+
+  const revealAuction = () => {
+    setShowIntro(false);
+  };
+
+  const awardPlayer = (teamIndex: number) => {
+    if (!bidFinalized || !currentPlayer) return alert("Finalize bid first");
+    if (teams[teamIndex].Balance < currentBid)
+      return alert("Insufficient balance");
+    if (teams[teamIndex].playersTaken >= teams[teamIndex].MaxPlayers)
+      return alert(
+        `Team squad is full (max ${teams[teamIndex].MaxPlayers} players)`,
+      );
+
+    const updatedTeams = [...teams];
+    const updatedPlayers = [...players];
+
+    updatedTeams[teamIndex].Balance -= currentBid;
+    updatedTeams[teamIndex].players.push({
+      ...currentPlayer,
+      soldPrice: currentBid,
+      status: "sold",
+      awardedTeam: updatedTeams[teamIndex].TeamName,
+    });
+    updatedTeams[teamIndex].playersTaken++;
+
+    updatedPlayers.splice(currentIndex, 1);
+
+    const nextPlayer = updatedPlayers[0] || null;
+
+    setTeams(updatedTeams);
+    setPlayers(updatedPlayers);
+    setCurrentIndex(0);
+    setCurrentPlayer(nextPlayer);
+    setCurrentBid(nextPlayer ? nextPlayer.BasePrice : 0);
+    setBidFinalized(false);
+    setShowIntro(true);
+    setBaseOverride("");
+  };
+
+  const exportResults = () => {
+    const rows: any[] = [];
+
+    teams.forEach((team) =>
+      team.players.forEach((p) =>
+        rows.push({
+          Team: team.TeamName,
+          Player: p.Name,
+          Role: p.Role,
+          Price: p.soldPrice,
+        }),
+      ),
+    );
+
+    const soldSheet = XLSX.utils.json_to_sheet(rows);
+    const unsoldSheet = XLSX.utils.json_to_sheet(
+      players.map((p) => ({
+        SNo: p.SNo,
+        Name: p.Name,
+        Role: p.Role,
+        BasePrice: p.BasePrice,
+      })),
+    );
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, soldSheet, "Sold Players");
+    XLSX.utils.book_append_sheet(wb, unsoldSheet, "Unsold Players");
+
+    XLSX.writeFile(wb, "auction_results.xlsx");
+  };
+
+  const handleImportRegistration = async (file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("type", "registration");
+
+    const res = await fetch("/api/import", { method: "POST", body: formData });
+    const data = await res.json();
+
+    if (data.success) {
+      const newPlayers: AuctionPlayer[] = data.players.map(
+        (p: any, idx: number) => ({
+          SNo: p.SNo ?? idx + 1,
+          Name: p.Name,
+          Role: p.Role,
+          BasePrice: Number(
+            p.BasePrice ?? p.basePrice ?? p["Base Price"] ?? 2000,
+          ),
+          PhotoFile: p.PhotoFile || "default.png",
+          PhoneNumber: p.PhoneNumber,
+          soldPrice: undefined,
+          unsoldCount: 0,
+          status: "available" as const,
+        }),
+      );
+
+      setPlayers(newPlayers);
+      setCurrentIndex(0);
+      setCurrentPlayer(newPlayers[0] || null);
+      setCurrentBid(newPlayers[0]?.BasePrice || 0);
+      setBidFinalized(false);
+      alert(`Successfully imported ${newPlayers.length} players!`);
+    } else {
+      throw new Error(data.error || "Import failed");
+    }
+  };
+
+  const handleImportBattingStats = async (file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("type", "batting");
+
+    const res = await fetch("/api/import", { method: "POST", body: formData });
+    const data = await res.json();
+
+    if (data.success) {
+      alert(`Successfully imported ${data.stats.length} batting records!`);
+      // TODO: Match stats to players and update display
+    } else {
+      throw new Error(data.error || "Import failed");
+    }
+  };
+
+  const handleImportBowlingStats = async (file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("type", "bowling");
+
+    const res = await fetch("/api/import", { method: "POST", body: formData });
+    const data = await res.json();
+
+    if (data.success) {
+      alert(`Successfully imported ${data.stats.length} bowling records!`);
+      // TODO: Match stats to players and update display
+    } else {
+      throw new Error(data.error || "Import failed");
+    }
+  };
+
+  const confirmResetAuction = () => {
+    if (resetCode.trim().toUpperCase() !== RESET_SECRET) {
+      alert("Invalid reset code ❌");
+      return;
+    }
+
+    localStorage.removeItem("auction_state");
+    send({ reset: true });
+
+    setPlayers([]);
+    setTeams([]);
+    setCurrentPlayer(null);
+    setCurrentIndex(0);
+    setCurrentBid(0);
+    setBidFinalized(false);
+    setShowResetModal(false);
+    setResetCode("");
+
+    window.location.reload();
+  };
+
+  return (
+    <>
+      <div className="auction-screen min-h-screen p-6 lg:p-8">
+        <header className="mb-8">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+            <div className="flex items-center gap-4">
+              <img
+                src="/logos/m2ain.png"
+                alt="MPL Logo"
+                className="w-12 h-12 object-contain"
+              />
+              <div>
+                <h1 className="heading-display heading-xl text-white">
+                  Auction Controller
+                </h1>
+                <p className="text-secondary text-sm">
+                  MPL Season 4 — Player Auction
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 px-3 py-1 bg-red-600/20 border border-red-500/40 rounded-full">
+              <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+              <span className="text-red-400 font-mono text-xs font-bold uppercase tracking-wider">
+                Controller Mode
+              </span>
+            </div>
+          </div>
+        </header>
+
+        <div className="max-w-[1920px] mx-auto space-y-6">
+          {/* Primary controls: wide and easy to operate during a live auction */}
+          <section className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)] gap-6 items-start">
+            <div className="space-y-6 min-w-0">
+              <SearchPlayer
+                players={players}
+                searchNo={searchNo}
+                onSearchChange={setSearchNo}
+                onSearch={searchPlayer}
+                currentPlayer={currentPlayer}
+              />
+              <CurrentPlayerCard
+                player={currentPlayer}
+                currentBid={currentBid}
+                baseOverride={baseOverride}
+                onBaseOverrideChange={handleBaseOverrideChange}
+                onApplyBaseOverride={applyBaseOverride}
+                bidFinalized={bidFinalized}
+              />
+            </div>
+            <div className="min-w-0 space-y-6">
+              <BidControls
+                increment={increment}
+                onIncrementChange={setIncrement}
+                currentBid={currentBid}
+                onIncreaseBid={increaseBid}
+                onFinalizeBid={finalizeBid}
+                onMarkUnsold={markUnsold}
+                bidFinalized={bidFinalized}
+                currentPlayer={currentPlayer}
+              />
+
+              {/* Team Bidding Capacity */}
+              
+            </div>
+          </section>
+
+          {/* Team cards get the full available width instead of a narrow sidebar */}
+          <section className="card panel">
+            <TeamSelection
+              teams={teams}
+              onAwardPlayer={awardPlayer}
+              bidFinalized={bidFinalized}
+              currentPlayer={currentPlayer}
+              currentBid={currentBid}
+            />
+          </section>
+
+          <AuctionManagement
+            players={players}
+            teams={teams}
+            onExport={exportResults}
+            onReset={() => setShowResetModal(true)}
+            onImportRegistration={handleImportRegistration}
+            onImportBattingStats={handleImportBattingStats}
+            onImportBowlingStats={handleImportBowlingStats}
+          />
+        </div>
+      </div>
+
+      {/* Reset Confirmation Modal */}
+      {showResetModal && (
+        <div
+          className="modal-overlay"
+          onClick={() => {
+            setShowResetModal(false);
+            setResetCode("");
+          }}
+        >
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h2 className="modal-title">Confirm Reset</h2>
+
+            <p className="modal-text">
+              Type <span className="text-red-400 font-bold">RESET2026</span> to
+              permanently reset the auction. This will clear all bids, team
+              rosters, and player assignments.
+            </p>
+
+            <input
+              type="text"
+              value={resetCode}
+              onChange={(e) => setResetCode(e.target.value)}
+              className="modal-input"
+              placeholder="Enter reset code"
+              autoFocus
+              spellCheck={false}
+            />
+
+            <div className="modal-actions">
+              <button
+                onClick={() => {
+                  setShowResetModal(false);
+                  setResetCode("");
+                }}
+                className="btn btn-ghost"
+              >
+                Cancel
+              </button>
+
+              <button onClick={confirmResetAuction} className="btn btn-danger">
+                RESET AUCTION
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
