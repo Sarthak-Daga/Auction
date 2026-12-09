@@ -10,7 +10,49 @@ import {
   TeamSelection,
   AuctionManagement,
 } from "@/components/controller";
-import { AuctionPlayer, AuctionTeam, AuctionState } from "@/lib/types";
+import {
+  AuctionPlayer,
+  AuctionTeam,
+  AuctionState,
+  BattingStatistics,
+  BowlingStatistics,
+} from "@/lib/types";
+
+const normalizeName = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+
+const attachHistoricalStats = (
+  players: AuctionPlayer[],
+  battingStats: BattingStatistics[],
+  bowlingStats: BowlingStatistics[],
+): AuctionPlayer[] => {
+  return players.map((player) => {
+    const key = normalizeName(player.Name);
+
+    const batting = battingStats.find(
+      (stat) => normalizeName(stat.playerName) === key,
+    );
+
+    const bowling = bowlingStats.find(
+      (stat) => normalizeName(stat.playerName) === key,
+    );
+
+    return {
+      ...player,
+      historicalStats:
+        batting || bowling
+          ? {
+              ...(batting && { batting }),
+              ...(bowling && { bowling }),
+            }
+          : undefined,
+    };
+  });
+};
 
 const RESET_SECRET = "RESET2026";
 
@@ -33,23 +75,56 @@ export default function Controller() {
 
   /* -------------------- LOAD INITIAL DATA -------------------- */
   useEffect(() => {
-    const saved = localStorage.getItem("auction_state");
-    if (saved) {
-      const s = JSON.parse(saved);
-      setPlayers(s.players);
-      setTeams(s.teams);
-      setCurrentIndex(s.currentIndex);
-      setCurrentPlayer(s.currentPlayer);
-      setCurrentBid(s.currentBid);
-      setShowIntro(s.showIntro);
-      return;
-    }
-
     const loadData = async () => {
-      const res = await fetch("/api/import");
-      const data = await res.json();
+      try {
+        const res = await fetch("/api/import");
+        const data = await res.json();
 
-      if (data.success) {
+        if (!data.success) {
+          throw new Error(data.error || "Failed to load auction data");
+        }
+
+        const saved = localStorage.getItem("auction_state");
+
+        // Restore existing auction, but refresh its historical statistics.
+        if (saved) {
+          const s = JSON.parse(saved);
+
+          const restoredPlayers = attachHistoricalStats(
+            s.players || [],
+            data.battingStats || [],
+            data.bowlingStats || [],
+          );
+
+          const restoredTeams = (s.teams || []).map((team: AuctionTeam) => ({
+            ...team,
+            MaxPlayers: Number(team.MaxPlayers ?? 8),
+            players: attachHistoricalStats(
+              team.players || [],
+              data.battingStats || [],
+              data.bowlingStats || [],
+            ),
+          }));
+
+          const restoredCurrentPlayer = s.currentPlayer
+            ? attachHistoricalStats(
+                [s.currentPlayer],
+                data.battingStats || [],
+                data.bowlingStats || [],
+              )[0]
+            : null;
+
+          setPlayers(restoredPlayers);
+          setTeams(restoredTeams);
+          setCurrentIndex(s.currentIndex ?? 0);
+          setCurrentPlayer(restoredCurrentPlayer);
+          setCurrentBid(s.currentBid ?? 0);
+          setShowIntro(s.showIntro ?? false);
+
+          return;
+        }
+
+        // Load a fresh auction from the Excel master files.
         const loadedPlayers: AuctionPlayer[] = data.players.map(
           (p: any, idx: number) => ({
             SNo: p.SNo ?? idx + 1,
@@ -66,23 +141,35 @@ export default function Controller() {
           }),
         );
 
-        setPlayers(loadedPlayers);
+        const playersWithStats = attachHistoricalStats(
+          loadedPlayers,
+          data.battingStats || [],
+          data.bowlingStats || [],
+        );
+
+        setPlayers(playersWithStats);
+
         setTeams(
           data.teams.map((t: any) => ({
             TeamName: t.TeamName,
             Balance: Number(t.Balance),
-            players: [] as AuctionPlayer[],
+            players: [],
             playersTaken: 0,
             MaxPlayers: Number(t.MaxPlayers ?? t["Max Players"] ?? 8),
             logo: t.logo,
           })),
         );
 
-        if (loadedPlayers.length > 0) {
+        if (playersWithStats.length > 0) {
           setCurrentIndex(0);
-          setCurrentPlayer(loadedPlayers[0]);
-          setCurrentBid(loadedPlayers[0].BasePrice);
+          setCurrentPlayer(playersWithStats[0]);
+          setCurrentBid(playersWithStats[0].BasePrice);
         }
+      } catch (error) {
+        console.error("Failed to initialize auction:", error);
+        alert(
+          "Failed to load auction data. Check the Excel files and try again.",
+        );
       }
     };
 
@@ -260,44 +347,27 @@ export default function Controller() {
         }),
       );
 
-      setPlayers(newPlayers);
+      const statsResponse = await fetch("/api/import");
+      const statsData = await statsResponse.json();
+
+      if (!statsData.success) {
+        throw new Error(
+          statsData.error || "Failed to load historical statistics",
+        );
+      }
+
+      const playersWithStats = attachHistoricalStats(
+        newPlayers,
+        statsData.battingStats || [],
+        statsData.bowlingStats || [],
+      );
+
+      setPlayers(playersWithStats);
       setCurrentIndex(0);
-      setCurrentPlayer(newPlayers[0] || null);
-      setCurrentBid(newPlayers[0]?.BasePrice || 0);
+      setCurrentPlayer(playersWithStats[0] || null);
+      setCurrentBid(playersWithStats[0]?.BasePrice || 0);
       setBidFinalized(false);
       alert(`Successfully imported ${newPlayers.length} players!`);
-    } else {
-      throw new Error(data.error || "Import failed");
-    }
-  };
-
-  const handleImportBattingStats = async (file: File) => {
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("type", "batting");
-
-    const res = await fetch("/api/import", { method: "POST", body: formData });
-    const data = await res.json();
-
-    if (data.success) {
-      alert(`Successfully imported ${data.stats.length} batting records!`);
-      // TODO: Match stats to players and update display
-    } else {
-      throw new Error(data.error || "Import failed");
-    }
-  };
-
-  const handleImportBowlingStats = async (file: File) => {
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("type", "bowling");
-
-    const res = await fetch("/api/import", { method: "POST", body: formData });
-    const data = await res.json();
-
-    if (data.success) {
-      alert(`Successfully imported ${data.stats.length} bowling records!`);
-      // TODO: Match stats to players and update display
     } else {
       throw new Error(data.error || "Import failed");
     }
@@ -353,7 +423,7 @@ export default function Controller() {
           </div>
         </header>
 
-        <div className="max-w-[1920px] mx-auto space-y-6">
+        <div className="max-w-480 mx-auto space-y-6">
           {/* Primary controls: wide and easy to operate during a live auction */}
           <section className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)] gap-6 items-start">
             <div className="space-y-6 min-w-0">
@@ -386,7 +456,6 @@ export default function Controller() {
               />
 
               {/* Team Bidding Capacity */}
-              
             </div>
           </section>
 
@@ -407,8 +476,6 @@ export default function Controller() {
             onExport={exportResults}
             onReset={() => setShowResetModal(true)}
             onImportRegistration={handleImportRegistration}
-            onImportBattingStats={handleImportBattingStats}
-            onImportBowlingStats={handleImportBowlingStats}
           />
         </div>
       </div>

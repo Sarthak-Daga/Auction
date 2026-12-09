@@ -1532,3 +1532,46 @@ body {
   border-radius: 50%;
   background: #e7bd62;
 }
+
+
+.mpl-auction-values-full {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.75fr) minmax(0, 2.7fr);
+  width: 100%;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.mpl-auction-values-full .mpl-base-price {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.mpl-auction-values-full .mpl-current-bid {
+  grid-column: auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 140px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  background: linear-gradient(130deg, #f6d77f, #bd862e) !important;
+  color: #111827 !important;
+  border: 2px solid #fff0b0 !important;
+  text-align: center;
+  box-shadow: 0 0 30px #d6a74655 !important;
+}
+
+.mpl-current-bid span {
+  color: #45300d;
+}
+
+.mpl-current-bid strong {
+  font-size: clamp(30px, 4vw, 56px);
+  color: #111827;
+}
+

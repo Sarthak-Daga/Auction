@@ -60,7 +60,7 @@ export function TeamSelection({
                     <img
                       src={`/logos/${team.logo}`}
                       alt={team.TeamName}
-                      className="w-7 h-7 object-contain flex-shrink-0"
+                      className="w-7 h-7 object-contain shrink-0"
                     />
                   )}
                   <span className="font-semibold text-white truncate">
@@ -68,7 +68,7 @@ export function TeamSelection({
                   </span>
                 </div>
                 {isFull && (
-                  <span className="badge badge-gold text-xs flex-shrink-0">
+                  <span className="badge badge-gold text-xs shrink-0">
                     FULL
                   </span>
                 )}
