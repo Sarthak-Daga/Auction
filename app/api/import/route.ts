@@ -83,7 +83,7 @@ export async function GET() {
   try {
     const [playersData, teamsData, battingRows, bowlingRows] =
       await Promise.all([
-        readExcelSheet("players.xlsx"),
+        readExcelSheet("players.xlsx", "MPL4"),
         readExcelSheet("teams.xlsx"),
         readExcelSheet("Batting_MPL.xlsx", "Consolidated"),
         readExcelSheet("Bowling_MPL.xlsx", "Consolidated"),

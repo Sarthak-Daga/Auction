@@ -177,19 +177,33 @@ export default function Controller() {
   }, []);
 
   /* -------------------- BROADCAST (SINGLE SOURCE OF TRUTH) -------------------- */
-  const broadcastState = () => {
-    const state: AuctionState = {
-      players,
-      teams,
-      currentIndex,
-      currentPlayer,
-      currentBid,
-      showIntro,
-    };
-
-    localStorage.setItem("auction_state", JSON.stringify(state));
-    send(state);
+  
+const broadcastState = () => {
+  const state: AuctionState = {
+    players,
+    teams,
+    currentIndex,
+    currentPlayer,
+    currentBid,
+    showIntro,
   };
+
+  // Existing laptop display synchronization
+  localStorage.setItem("auction_state", JSON.stringify(state));
+  send(state);
+
+  // New synchronization with the central server
+  fetch("/api/auction-state", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(state),
+  }).catch((error) => {
+    console.error("Failed to sync auction state with server:", error);
+  });
+};
+
 
   /* -------------------- AUTO SYNC -------------------- */
   useEffect(() => {

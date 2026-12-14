@@ -41,7 +41,7 @@ export function TeamSelection({
           const canSelect =
             canAward &&
             !isFull &&
-            team.Balance >= (currentBid ?? currentPlayer?.BasePrice ?? 0);
+            (currentBid ?? currentPlayer?.BasePrice ?? 0) <= maxBidAllowed;
           return (
             <button
               key={team.TeamName}
