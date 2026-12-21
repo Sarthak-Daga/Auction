@@ -72,7 +72,9 @@ export default function Controller() {
   const [showResetModal, setShowResetModal] = useState(false);
   const [resetCode, setResetCode] = useState("");
   const [showIntro, setShowIntro] = useState(false);
-
+  const [displayMode, setDisplayMode] = useState<"auction" | "team-squads">(
+    "auction",
+  );
   /* -------------------- LOAD INITIAL DATA -------------------- */
   useEffect(() => {
     const loadData = async () => {
@@ -85,44 +87,50 @@ export default function Controller() {
         }
 
         const saved = localStorage.getItem("auction_state");
+        console.log("Saved auction:", saved);
+        console.log("Excel players:", data.players?.length);
+        console.log("Excel teams:", data.teams?.length);
 
         // Restore existing auction, but refresh its historical statistics.
         if (saved) {
           const s = JSON.parse(saved);
-
-          const restoredPlayers = attachHistoricalStats(
-            s.players || [],
-            data.battingStats || [],
-            data.bowlingStats || [],
-          );
-
-          const restoredTeams = (s.teams || []).map((team: AuctionTeam) => ({
-            ...team,
-            MaxPlayers: Number(team.MaxPlayers ?? 8),
-            players: attachHistoricalStats(
-              team.players || [],
+          if (Array.isArray(s.teams) && s.teams.length > 0) {
+            const restoredPlayers = attachHistoricalStats(
+              s.players || [],
               data.battingStats || [],
               data.bowlingStats || [],
-            ),
-          }));
+            );
 
-          const restoredCurrentPlayer = s.currentPlayer
-            ? attachHistoricalStats(
-                [s.currentPlayer],
+            const restoredTeams = (s.teams || []).map((team: AuctionTeam) => ({
+              ...team,
+              MaxPlayers: Number(team.MaxPlayers ?? 8),
+              players: attachHistoricalStats(
+                team.players || [],
                 data.battingStats || [],
                 data.bowlingStats || [],
-              )[0]
-            : null;
+              ),
+            }));
 
-          setPlayers(restoredPlayers);
-          setTeams(restoredTeams);
-          setCurrentIndex(s.currentIndex ?? 0);
-          setCurrentPlayer(restoredCurrentPlayer);
-          setCurrentBid(s.currentBid ?? 0);
-          setShowIntro(s.showIntro ?? false);
+            const restoredCurrentPlayer = s.currentPlayer
+              ? attachHistoricalStats(
+                  [s.currentPlayer],
+                  data.battingStats || [],
+                  data.bowlingStats || [],
+                )[0]
+              : null;
 
-          return;
+            setPlayers(restoredPlayers);
+            setTeams(restoredTeams);
+            setCurrentIndex(s.currentIndex ?? 0);
+            setCurrentPlayer(restoredCurrentPlayer);
+            setCurrentBid(s.currentBid ?? 0);
+            setShowIntro(s.showIntro ?? false);
+            setDisplayMode(s.displayMode ?? "auction");
+
+            return;
+          }
         }
+        console.log("RESTORING SAVED AUCTION");
 
         // Load a fresh auction from the Excel master files.
         const loadedPlayers: AuctionPlayer[] = data.players.map(
@@ -160,11 +168,10 @@ export default function Controller() {
           })),
         );
 
-        if (playersWithStats.length > 0) {
-          setCurrentIndex(0);
-          setCurrentPlayer(playersWithStats[0]);
-          setCurrentBid(playersWithStats[0].BasePrice);
-        }
+        setCurrentIndex(0);
+        setCurrentPlayer(null);
+        setCurrentBid(0);
+        setDisplayMode("auction");
       } catch (error) {
         console.error("Failed to initialize auction:", error);
         alert(
@@ -177,39 +184,46 @@ export default function Controller() {
   }, []);
 
   /* -------------------- BROADCAST (SINGLE SOURCE OF TRUTH) -------------------- */
-  
-const broadcastState = () => {
-  const state: AuctionState = {
+
+  const broadcastState = () => {
+    const state: AuctionState = {
+      players,
+      teams,
+      currentIndex,
+      currentPlayer,
+      currentBid,
+      showIntro,
+      displayMode,
+    };
+
+    // Existing laptop display synchronization
+    localStorage.setItem("auction_state", JSON.stringify(state));
+    send(state);
+
+    // New synchronization with the central server
+    fetch("/api/auction-state", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(state),
+    }).catch((error) => {
+      console.error("Failed to sync auction state with server:", error);
+    });
+  };
+
+  /* -------------------- AUTO SYNC -------------------- */
+  useEffect(() => {
+    broadcastState();
+  }, [
     players,
     teams,
     currentIndex,
     currentPlayer,
     currentBid,
     showIntro,
-  };
-
-  // Existing laptop display synchronization
-  localStorage.setItem("auction_state", JSON.stringify(state));
-  send(state);
-
-  // New synchronization with the central server
-  fetch("/api/auction-state", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(state),
-  }).catch((error) => {
-    console.error("Failed to sync auction state with server:", error);
-  });
-};
-
-
-  /* -------------------- AUTO SYNC -------------------- */
-  useEffect(() => {
-    if (!currentPlayer) return;
-    broadcastState();
-  }, [players, teams, currentIndex, currentPlayer, currentBid, showIntro]);
+    displayMode,
+  ]);
 
   /* -------------------- ACTIONS -------------------- */
 
@@ -223,6 +237,7 @@ const broadcastState = () => {
     setBidFinalized(false);
     setShowIntro(true);
     setBaseOverride("");
+    setDisplayMode("auction");
   };
 
   const handleBaseOverrideChange = (value: number | "") => {
@@ -283,26 +298,26 @@ const broadcastState = () => {
     const updatedPlayers = [...players];
 
     updatedTeams[teamIndex].Balance -= currentBid;
-    updatedTeams[teamIndex].players.push({
+    const soldPlayer = {
       ...currentPlayer,
       soldPrice: currentBid,
-      status: "sold",
+      status: "sold" as const,
       awardedTeam: updatedTeams[teamIndex].TeamName,
-    });
+    };
+
+    updatedTeams[teamIndex].players.push(soldPlayer);
     updatedTeams[teamIndex].playersTaken++;
 
     updatedPlayers.splice(currentIndex, 1);
 
-    const nextPlayer = updatedPlayers[0] || null;
-
     setTeams(updatedTeams);
     setPlayers(updatedPlayers);
     setCurrentIndex(0);
-    setCurrentPlayer(nextPlayer);
-    setCurrentBid(nextPlayer ? nextPlayer.BasePrice : 0);
+    setCurrentPlayer(soldPlayer);
     setBidFinalized(false);
-    setShowIntro(true);
+    setShowIntro(false);
     setBaseOverride("");
+    setDisplayMode("auction");
   };
 
   const exportResults = () => {
@@ -378,9 +393,10 @@ const broadcastState = () => {
 
       setPlayers(playersWithStats);
       setCurrentIndex(0);
-      setCurrentPlayer(playersWithStats[0] || null);
-      setCurrentBid(playersWithStats[0]?.BasePrice || 0);
+      setCurrentPlayer(null);
+      setCurrentBid(0);
       setBidFinalized(false);
+      setDisplayMode("auction");
       alert(`Successfully imported ${newPlayers.length} players!`);
     } else {
       throw new Error(data.error || "Import failed");
@@ -404,6 +420,7 @@ const broadcastState = () => {
     setBidFinalized(false);
     setShowResetModal(false);
     setResetCode("");
+    console.log("RESET USED");
 
     window.location.reload();
   };
@@ -436,6 +453,22 @@ const broadcastState = () => {
             </div>
           </div>
         </header>
+        {/* Audience Display Controls */}
+        <section className="flex flex-wrap gap-3">
+          <button
+            onClick={() => setDisplayMode("team-squads")}
+            className="btn btn-primary"
+          >
+            SHOW TEAM SQUADS
+          </button>
+
+          <button
+            onClick={() => setDisplayMode("auction")}
+            className="btn btn-ghost"
+          >
+            HIDE TEAM SQUADS
+          </button>
+        </section>
 
         <div className="max-w-480 mx-auto space-y-6">
           {/* Primary controls: wide and easy to operate during a live auction */}

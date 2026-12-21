@@ -126,6 +126,7 @@ export interface AuctionState {
   currentPlayer: AuctionPlayer | null;
   currentBid: number;
   showIntro: boolean;
+  displayMode?: "auction" | "team-squads";
 }
 
 // ============================================

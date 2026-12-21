@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
 import { channel } from "@/lib/sync";
-import { PlayerReveal } from "@/components/display/PlayerReveal";
 import { PlayerStats } from "@/components/display/PlayerStats";
 import type { AuctionState } from "@/lib/types";
 
@@ -12,7 +10,6 @@ const money = (amount: number) =>
 
 export default function Display() {
   const [state, setState] = useState<AuctionState | null>(null);
-  const [showIntro, setShowIntro] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem("auction_state");
@@ -20,7 +17,6 @@ export default function Display() {
       try {
         const parsed = JSON.parse(saved);
         setState(parsed);
-        setShowIntro(Boolean(parsed.showIntro && parsed.currentPlayer));
       } catch (error) {
         console.error("Could not restore auction state", error);
       }
@@ -30,13 +26,11 @@ export default function Display() {
       if (event.data?.reset) {
         localStorage.removeItem("auction_state");
         setState(null);
-        setShowIntro(false);
         return;
       }
       if (!event.data) return;
       setState(event.data);
       localStorage.setItem("auction_state", JSON.stringify(event.data));
-      setShowIntro(Boolean(event.data.showIntro && event.data.currentPlayer));
     };
 
     channel.addEventListener("message", handleMessage);
@@ -49,6 +43,83 @@ export default function Display() {
         team.players?.some((soldPlayer) => soldPlayer.SNo === player.SNo),
       )?.TeamName
     : undefined;
+
+  if (state?.displayMode === "team-squads") {
+    return (
+      <main className="mpl-squads-screen">
+        <header className="mpl-squads-header">
+          <div>
+            <p className="mpl-eyebrow">MAHESHWARI PREMIER LEAGUE · SEASON 4</p>
+            <h1>TEAM SQUADS</h1>
+          </div>
+
+          <span className="mpl-live">
+            <i /> LIVE AUCTION
+          </span>
+        </header>
+
+        <div className="mpl-squads-table-wrap">
+          <div className="mpl-squads-grid">
+            {(state.teams ?? []).map((team) => {
+              const teamPlayers = team.players ?? [];
+              const playersTaken = team.playersTaken ?? teamPlayers.length;
+
+              return (
+                <article className="mpl-squad-card" key={team.TeamName}>
+                  <header className="mpl-squad-card-header">
+                    <h2>{team.TeamName}</h2>
+                    <span>
+                      {playersTaken} / {team.MaxPlayers}
+                    </span>
+                  </header>
+
+                  <div className="mpl-squad-card-stats">
+                    <div>
+                      <span>TEAM BALANCE</span>
+                      <strong>{money(team.Balance)}</strong>
+                    </div>
+
+                    <div>
+                      <span>AVAILABLE SLOTS</span>
+                      <strong>
+                        {Math.max(0, team.MaxPlayers - playersTaken)}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div className="mpl-squad-players">
+                    <div className="mpl-squad-player-heading">
+                      <span>PLAYER</span>
+                      <span>SOLD PRICE</span>
+                    </div>
+
+                    {Array.from({ length: team.MaxPlayers }, (_, index) => {
+                      const player = teamPlayers[index];
+
+                      return (
+                        <div
+                          className={`mpl-squad-player-row ${player ? "filled" : "empty"}`}
+                          key={index}
+                        >
+                          <span>
+                            {player ? player.Name : `PLAYER SLOT ${index + 1}`}
+                          </span>
+
+                          <strong>
+                            {player ? money(player.soldPrice ?? 0) : "—"}
+                          </strong>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   if (!player) {
     return (
@@ -66,12 +137,6 @@ export default function Display() {
 
   return (
     <main className="mpl-display">
-      <PlayerReveal
-        player={player}
-        isVisible={showIntro}
-        onComplete={() => setShowIntro(false)}
-      />
-
       <header className="mpl-display-header">
         <div className="mpl-brand">
           <img src="/logos/m2ain.png" alt="MPL logo" />
@@ -86,11 +151,6 @@ export default function Display() {
         <div className="mpl-live">
           <i /> LIVE AUCTION
         </div>
-        <img
-          className="mpl-header-mark"
-          src="/logos/main.png"
-          alt="MPL emblem"
-        />
       </header>
 
       <section className="mpl-player-layout">
@@ -106,6 +166,9 @@ export default function Display() {
                 event.currentTarget.src = "/players/default.png";
               }}
             />
+            {player.status === "sold" && (
+              <div className="mpl-sold-stamp">SOLD</div>
+            )}
           </div>
           <div className="mpl-photo-caption">
             <span>SEASON 4</span>
@@ -144,16 +207,10 @@ export default function Display() {
               <span>BASE PRICE</span>
               <strong>{money(player.BasePrice)}</strong>
             </div>
-            <motion.div
-              className="mpl-current-bid"
-              key={`${player.SNo}-${state?.currentBid}`}
-              initial={{ scale: 0.96, opacity: 0.7 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.22 }}
-            >
+            <div className="mpl-current-bid">
               <span>CURRENT HIGHEST BID</span>
               <strong>{money(state?.currentBid || player.BasePrice)}</strong>
-            </motion.div>
+            </div>
           </div>
         </div>
       </section>
