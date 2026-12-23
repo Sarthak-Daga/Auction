@@ -112,6 +112,7 @@ export interface AuctionPlayer {
 
 export interface AuctionTeam {
   TeamName: string;
+  Captain: string;
   Balance: number;
   players: AuctionPlayer[];
   MaxPlayers : number;

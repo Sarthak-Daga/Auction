@@ -1852,3 +1852,271 @@ body {
   font-size: 10px;
   letter-spacing: 0.14em;
 }
+
+
+/* ================================
+   MPL CAPTAIN PROFILE
+================================ */
+
+.captain-page {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 18% 45%, rgba(18, 55, 86, 0.45), transparent 55%),
+    #050a14;
+  color: #fff;
+  padding: 25px 4%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.captain-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(212, 168, 67, 0.35);
+}
+
+.captain-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.captain-brand img {
+  width: 55px;
+  height: 55px;
+  object-fit: contain;
+}
+
+.captain-brand div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.captain-brand span {
+  color: #9aabc0;
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+
+.captain-brand strong {
+  font-size: 21px;
+  letter-spacing: 2px;
+}
+
+.captain-brand b {
+  color: #d4a843;
+}
+
+.captain-header-title {
+  text-align: center;
+}
+
+.captain-header-title span,
+.captain-photo-number {
+  color: #d4a843;
+  font-size: 10px;
+  letter-spacing: 3px;
+  font-weight: 800;
+}
+
+.captain-header-title h1 {
+  font-size: 25px;
+  font-weight: 900;
+  letter-spacing: 3px;
+}
+
+.captain-team-tag {
+  color: #f3d58a;
+  border: 1px solid rgba(212, 168, 67, 0.5);
+  border-radius: 6px;
+  padding: 10px 16px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.captain-profile {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 0.9fr 1.3fr;
+  gap: 45px;
+  padding: 30px 2%;
+}
+
+.captain-photo-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  position: relative;
+}
+
+.captain-photo-number {
+  align-self: flex-start;
+  margin-bottom: 12px;
+}
+
+.captain-photo-frame {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  position: relative;
+  background: linear-gradient(
+    160deg,
+    rgba(18, 49, 78, 0.75),
+    rgba(5, 10, 20, 0.15)
+  );
+  border: 1px solid rgba(212, 168, 67, 0.3);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.captain-photo-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+}
+
+.captain-name-block {
+  width: 100%;
+  padding: 15px 5px 0;
+}
+
+.captain-name-block span {
+  color: #06b6d4;
+  font-size: 10px;
+  letter-spacing: 3px;
+  font-weight: 800;
+}
+
+.captain-name-block h2 {
+  color: #f3d58a;
+  font-size: clamp(26px, 3vw, 42px);
+  font-weight: 900;
+  line-height: 1.1;
+  margin-top: 5px;
+}
+
+.captain-name-block p {
+  color: #9aabc0;
+  font-size: 12px;
+  margin-top: 6px;
+  letter-spacing: 2px;
+}
+
+.captain-details {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  min-width: 0;
+  gap: 18px;
+}
+
+.captain-section-heading span {
+  color: #06b6d4;
+  font-size: 10px;
+  letter-spacing: 2px;
+  font-weight: 800;
+}
+
+.captain-section-heading h2 {
+  color: #f3d58a;
+  font-size: 23px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  margin-top: 4px;
+}
+
+.captain-highlight-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.captain-stat-box {
+  background: linear-gradient(145deg, #10243d, #081525);
+  border: 1px solid rgba(212, 168, 67, 0.4);
+  border-radius: 12px;
+  padding: 20px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.captain-stat-box span,
+.captain-stat-grid span {
+  color: #8fa3bb;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.captain-stat-box strong {
+  color: #fff;
+  font-size: 32px;
+  font-weight: 900;
+}
+
+.captain-stat-group {
+  padding-top: 15px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.captain-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.captain-stat-grid div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background: rgba(16, 36, 61, 0.7);
+  border-radius: 8px;
+}
+
+.captain-stat-grid strong {
+  color: #f3d58a;
+  font-size: 17px;
+  font-weight: 800;
+  text-align: right;
+}
+
+.captain-footer {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid rgba(212, 168, 67, 0.3);
+  padding-top: 12px;
+  color: #718096;
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+@media (max-width: 850px) {
+  .captain-profile {
+    grid-template-columns: 1fr;
+  }
+
+  .captain-photo-frame {
+    min-height: 450px;
+  }
+
+  .captain-header-title {
+    display: none;
+  }
+}
