@@ -1,10 +1,9 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
 import type { AuctionState } from "@/lib/types";
+import { MIN_BASE_PRICE } from "@/lib/constants";
 
-const MIN_BASE_PRICE = 2000;
 
 const formatMoney = (amount: number) =>
   new Intl.NumberFormat("en-IN", {
@@ -14,8 +13,7 @@ const formatMoney = (amount: number) =>
   }).format(amount);
 
 export default function OrganiserPage() {
-  const [auctionState, setAuctionState] =
-    useState<AuctionState | null>(null);
+  const [auctionState, setAuctionState] = useState<AuctionState | null>(null);
 
   useEffect(() => {
     const fetchAuctionState = async () => {
@@ -50,11 +48,9 @@ export default function OrganiserPage() {
 
   const teams = auctionState.teams;
 
-
   return (
     <main className="min-h-screen bg-[#050a14] text-white p-4 md:p-8">
       <div className="max-w-7xl mx-auto">
-
         {/* Header */}
         <header className="flex items-center justify-between mb-8">
           <div>
@@ -75,15 +71,12 @@ export default function OrganiserPage() {
         {/* Summary */}
         <div className="mb-5 flex items-center justify-between">
           <h2 className="text-lg font-bold">Team Overview</h2>
-          <span className="text-xs text-slate-400">
-            {teams.length} TEAMS
-          </span>
+          <span className="text-xs text-slate-400">{teams.length} TEAMS</span>
         </div>
 
         {/* Table */}
         <div className="overflow-x-auto rounded-xl border border-[#26364f]">
           <table className="w-full min-w-[750px] text-left border-collapse">
-
             <thead className="bg-[#111e32]">
               <tr className="text-xs tracking-wider text-slate-400">
                 <th className="p-4">TEAM</th>
@@ -98,24 +91,23 @@ export default function OrganiserPage() {
               {teams.map((team, index) => {
                 const playersTaken = team.playersTaken ?? 0;
 
-                const playersLeft = Math.max(
-                  0,
-                  team.MaxPlayers - playersTaken
-                );
+                const playersLeft = Math.max(0, team.MaxPlayers - playersTaken);
 
-                const minBalanceRequired =
-                  MIN_BASE_PRICE * playersLeft;
+                const minBalanceRequired = MIN_BASE_PRICE * playersLeft;
 
                 const maxBidAllowed =
-                  team.Balance - minBalanceRequired;
+                  playersLeft === 0
+                    ? 0
+                    : Math.max(
+                        0,
+                        team.Balance - MIN_BASE_PRICE * (playersLeft - 1),
+                      );
 
                 return (
                   <tr
                     key={team.TeamName}
                     className={`border-t border-[#26364f] ${
-                      index % 2 === 0
-                        ? "bg-[#0b1424]"
-                        : "bg-[#101a2b]"
+                      index % 2 === 0 ? "bg-[#0b1424]" : "bg-[#101a2b]"
                     } hover:bg-[#17253a] transition-colors`}
                   >
                     {/* Team name */}
@@ -137,11 +129,10 @@ export default function OrganiserPage() {
 
                     {/* Squad size */}
                     <td className="p-4 text-center">
-                      <span className="font-bold">
-                        {playersTaken}
-                      </span>
+                      <span className="font-bold">{playersTaken}</span>
                       <span className="text-slate-500">
-                        {" / "}{team.MaxPlayers}
+                        {" / "}
+                        {team.MaxPlayers}
                       </span>
                     </td>
 
@@ -155,15 +146,14 @@ export default function OrganiserPage() {
                 );
               })}
             </tbody>
-
           </table>
         </div>
 
         {/* Footer */}
         <p className="text-xs text-slate-500 mt-4">
-          Maximum bid is calculated after reserving ₹2,000 for every remaining squad slot.
+          Maximum bid is calculated after reserving ₹2,000 for every remaining
+          squad slot.
         </p>
-
       </div>
     </main>
   );

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { AuctionState } from "@/lib/types";
+import { MIN_BASE_PRICE } from "@/lib/constants";
 
 const formatMoney = (amount: number) =>
   new Intl.NumberFormat("en-IN", {
@@ -59,15 +60,24 @@ export default function AudiencePage() {
   }
 
   const squadLeft = selectedTeam.MaxPlayers - selectedTeam.playersTaken;
-  const MIN_BASE_PRICE = 2000;
 
   const playersPurchased = selectedTeam.playersTaken ?? 0;
 
   const playersLeft = Math.max(0, selectedTeam.MaxPlayers - playersPurchased);
 
+  // const minBalanceRequired = MIN_BASE_PRICE * playersLeft;
+
+  // const maxBidAllowed = selectedTeam.Balance - minBalanceRequired;
+
   const minBalanceRequired = MIN_BASE_PRICE * playersLeft;
 
-  const maxBidAllowed = selectedTeam.Balance - minBalanceRequired;
+const maxBidAllowed =
+  playersLeft === 0
+    ? 0
+    : Math.max(
+        0,
+        selectedTeam.Balance - MIN_BASE_PRICE * (playersLeft - 1)
+      );
 
   return (
     <main className="min-h-screen bg-[#050a14] text-white p-4 md:p-6">
@@ -92,30 +102,30 @@ export default function AudiencePage() {
       <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-[220px_1fr] gap-4">
         {/* Left: Team Selection */}
         <aside className="min-w-0">
-  <label
-    htmlFor="team-select"
-    className="block text-xs font-semibold tracking-widest text-[#d4a843] mb-2"
-  >
-    SELECT TEAM
-  </label>
+          <label
+            htmlFor="team-select"
+            className="block text-xs font-semibold tracking-widest text-[#d4a843] mb-2"
+          >
+            SELECT TEAM
+          </label>
 
-  <select
-    id="team-select"
-    value={selectedTeamIndex}
-    onChange={(e) => setSelectedTeamIndex(Number(e.target.value))}
-    className="w-full p-4 rounded-lg border border-[#26364f] bg-[#101a2b] text-white font-semibold outline-none focus:border-[#d4a843] focus:ring-1 focus:ring-[#d4a843] cursor-pointer"
-  >
-    {teams.map((team, index) => (
-      <option
-        key={team.TeamName}
-        value={index}
-        className="bg-[#101a2b] text-white"
-      >
-        {team.TeamName}
-      </option>
-    ))}
-  </select>
-</aside>
+          <select
+            id="team-select"
+            value={selectedTeamIndex}
+            onChange={(e) => setSelectedTeamIndex(Number(e.target.value))}
+            className="w-full p-4 rounded-lg border border-[#26364f] bg-[#101a2b] text-white font-semibold outline-none focus:border-[#d4a843] focus:ring-1 focus:ring-[#d4a843] cursor-pointer"
+          >
+            {teams.map((team, index) => (
+              <option
+                key={team.TeamName}
+                value={index}
+                className="bg-[#101a2b] text-white"
+              >
+                {team.TeamName}
+              </option>
+            ))}
+          </select>
+        </aside>
 
         {/* Right: Selected Team */}
         <section className="min-w-0 bg-[#0b1424] border border-[#26364f] rounded-xl p-4 md:p-6">

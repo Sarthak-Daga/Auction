@@ -1,0 +1,1 @@
+export const MIN_BASE_PRICE = 10000;

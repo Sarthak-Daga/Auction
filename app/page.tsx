@@ -197,7 +197,7 @@ export default function Home() {
           </Link>
         </motion.div>
 
-        <Link href="/captains" className="btn btn-gold btn-lg">
+        <Link href="/captains/controller" className="btn btn-gold btn-lg">
           View captains
         </Link>
 

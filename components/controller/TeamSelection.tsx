@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import { AuctionTeam } from "@/lib/types";
+import { MIN_BASE_PRICE } from "@/lib/constants";
 
 interface TeamSelectionProps {
   teams: AuctionTeam[];
@@ -22,7 +23,6 @@ export function TeamSelection({
   className = "",
 }: TeamSelectionProps) {
   const canAward = bidFinalized && currentPlayer;
-  const MIN_BASE_PRICE = 2000;
 
   return (
     <div className={`${className}`}>
@@ -34,7 +34,11 @@ export function TeamSelection({
           const playersLeft = Math.max(0, team.MaxPlayers - playersPurchased);
 
           const minBalanceRequired = MIN_BASE_PRICE * playersLeft;
-          const maxBidAllowed = team.Balance - minBalanceRequired;
+
+          const maxBidAllowed =
+            playersLeft === 0
+              ? 0
+              : Math.max(0, team.Balance - MIN_BASE_PRICE * (playersLeft - 1));
 
           const isFull = playersLeft === 0;
 
